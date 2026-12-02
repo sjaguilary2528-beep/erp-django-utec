@@ -7,6 +7,16 @@
     <h2>💰 Venta #{{ venta.pk }}</h2>
 </div>
 
+<!-- Botón para descargar el PDF -->
+<div style="margin-top: 10px; margin-bottom: 20px;">
+    <a href="{% url 'ventas:pdf' venta.pk %}" 
+       target="_blank" 
+       class="btn-erp-gold" 
+       style="display: inline-block; padding: 8px 16px; background-color: #E8D4A0; color: #8B7A4A; text-decoration: none; border-radius: 6px; font-weight: bold;">
+        🖨️ Descargar Factura en PDF
+    </a>
+</div>
+
 <div class="erp-card">
     <div class="erp-card-header">Encabezado</div>
     <dl class="row" style="margin:0;">

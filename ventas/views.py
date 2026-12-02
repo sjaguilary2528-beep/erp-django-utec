@@ -8,10 +8,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.http import HttpResponse
 from django.views.generic import DeleteView, DetailView, ListView
-
 from .forms import DetalleVentaForm, VentaForm
 from .models import DetalleVenta, Venta
-
 
 # --- VISTAS DE LECTURA (W07) ---
 
