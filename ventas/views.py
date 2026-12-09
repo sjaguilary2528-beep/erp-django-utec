@@ -10,6 +10,8 @@ from django.http import HttpResponse
 from django.views.generic import DeleteView, DetailView, ListView
 from .forms import DetalleVentaForm, VentaForm
 from .models import DetalleVenta, Venta
+from django.views.generic import UpdateView
+from django.urls import reverse_lazy
 
 # --- VISTAS DE LECTURA (W07) ---
 
@@ -132,3 +134,11 @@ def venta_pdf(request, venta_id: int) -> HttpResponse:
         f'attachment; filename="factura_{venta.pk:05d}.pdf"'
     )
     return response
+
+class VentaUpdateView(UpdateView):
+    """Vista para editar una venta existente usando un formulario generado."""
+    model = Venta
+    fields = ['cliente', 'fecha']  # Ajusta esto si tu modelo tiene más campos editables
+    template_name = 'ventas/crear.html'  # Usa el mismo template que usaste para crear
+    pk_url_kwarg = 'venta_id' # Para que coincida con tu urls.py
+    success_url = reverse_lazy('ventas:lista')

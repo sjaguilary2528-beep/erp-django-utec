@@ -13,3 +13,13 @@ app.config_from_object('django.conf:settings', namespace='CELERY')
 
 # Busca tareas automáticamente en las apps de Django
 app.autodiscover_tasks()
+
+@app.task(bind=True, ignore_result=True)
+def debug_task(self):
+    """Tarea de diagnóstico — muestra el request de la tarea.
+
+    Ejecutar para verificar que el worker está funcionando:
+        from core.celery import debug_task
+        debug_task.delay()
+    """
+    print(f'Request: {self.request!r}')

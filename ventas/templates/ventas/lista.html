@@ -7,6 +7,11 @@
     <h2>💰 Ventas</h2>
 </div>
 
+
+<a href="{% url 'ventas:crear' %}" class="btn-erp-primary" style="margin-bottom: 1rem; display: inline-block;">
+    + Nueva Venta
+</a>
+
 {% if ventas %}
 <table class="erp-table">
     <thead>
@@ -29,6 +34,15 @@
             <td style="font-weight:700;color:var(--clr-gold);">
                 ${{ v.total }}
             </td>
+            
+            <!-- AQUÍ VAN LOS BOTONES (Dentro del for y del tr) -->
+            {% if user.is_authenticated %}
+            <td>
+                <a href="{% url 'ventas:editar' v.pk %}" style="color: #4A90D9; font-weight: bold; margin-right: 10px;">Editar</a>
+                <a href="{% url 'ventas:eliminar' v.pk %}" style="color: #C0392B; font-weight: bold;">Eliminar</a>
+            </td>
+            {% endif %}
+            
         </tr>
         {% endfor %}
     </tbody>

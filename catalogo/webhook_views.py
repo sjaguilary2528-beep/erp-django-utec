@@ -8,6 +8,7 @@ from django.db.models import F
 from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+from ventas.tasks import enviar_confirmacion_pedido
 
 from productos.models import Producto
 from ventas.models    import Pedido
@@ -55,7 +56,7 @@ def stripe_webhook(request) -> HttpResponse:
 # ── HANDLERS INTERNOS ──────────────────────────────────
 
 def _manejar_pago_exitoso(payment_intent: dict) -> None:
-    """Pedido → 'pagado' y descuenta stock."""
+    # ... (código existente) ...
     pedido_id = _extraer_pedido_id(payment_intent)
     if pedido_id is None:
         return
@@ -69,8 +70,17 @@ def _manejar_pago_exitoso(payment_intent: dict) -> None:
     if pedido.estado != 'pagado':
         pedido.estado = 'pagado'
         pedido.save(update_fields=['estado'])
-        logger.info(f'Pedido {pedido.numero_pedido} actualizado a "pagado".')
+        logger.info(
+            f'Pedido {pedido.numero_pedido} actualizado a "pagado".'
+        )
         _descontar_stock(pedido)
+
+        # ── NUEVO W16: disparar tarea de confirmación ─────────────────
+        # El webhook es el lugar más confiable para disparar el correo:
+        # se ejecuta incluso si el usuario cerró el navegador antes de
+        # llegar a pago_exitoso().
+        enviar_confirmacion_pedido.delay(pedido.pk)
+        # ─────────────────────────────────────────────────────────────
     else:
         logger.info(
             f'Pedido {pedido.numero_pedido} ya estaba pagado — '

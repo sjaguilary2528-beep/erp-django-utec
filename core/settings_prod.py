@@ -31,7 +31,7 @@ DATABASES = {
     'default': dj_database_url.config(
         conn_max_age=600,          # conexiones persistentes 10 min
         conn_health_checks=True,   # verifica conexión antes de usarla
-        ssl_require=os.environ.get('DB_SSL_REQUIRE', 'True') == 'True',   # Render requiere SSL; en local se apaga
+        ssl_require=os.environ.get('DB_SSL_REQUIRE', 'False') == 'True',   # Render requiere SSL; en local se apaga
     )
 }
 

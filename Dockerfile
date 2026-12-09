@@ -57,7 +57,8 @@ WORKDIR /app
 # Copiar el código fuente
 COPY . .
 
-# Dar permisos de ejecución al entrypoint
+# Convertir finales de línea de Windows (CRLF) a Linux (LF) y dar permisos
+RUN sed -i 's/\r$//' docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh
 
 # Puerto que expone el contenedor (Gunicorn escucha en 8000)
