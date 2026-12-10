@@ -1,6 +1,9 @@
 # core/settings.py
 import environ
 from pathlib import Path
+from celery.schedules import crontab
+from datetime import timedelta   # ← agregar si no está
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,6 +24,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django_celery_beat',
     'django.contrib.sites',        # Requerido por allauth
     # Terceros
     'allauth',
@@ -131,7 +135,10 @@ EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = 'apikey'  # Siempre es la palabra "apikey"
 EMAIL_HOST_PASSWORD = env('SENDGRID_API_KEY')  # Tu clave que empieza con SG.
-DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='sj.aguilar.2528@cbtis198.edu.mx')
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='sj.aguilary.2528@cbtis198.edu.mx')
+
+# Correo para los administradores (alerta de stock, etc.)
+SERVER_EMAIL = env('DEFAULT_FROM_EMAIL', default='sj.aguilar.2528@cbtis198.edu.mx')
 
 # Nombre del asunto con prefijo del sistema
 EMAIL_SUBJECT_PREFIX = '[ERP Django] '
@@ -147,7 +154,7 @@ ANYMAIL = {
     'SENDGRID_API_KEY': SENDGRID_API_KEY,
     # Reintentar envíos fallidos automáticamente
     'SEND_DEFAULTS': {
-        'esp_extra': {'ip_pool_name': 'transactional'},
+        #'esp_extra': {'ip_pool_name': 'transactional'},
     },
 }
 
@@ -289,3 +296,25 @@ CELERY_TASK_DEFAULT_QUEUE = 'erp_django'
 # Se activa en tests con @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
 CELERY_TASK_ALWAYS_EAGER         = False
 CELERY_TASK_EAGER_PROPAGATES     = True
+# ── CELERY BEAT — Tareas programadas ──────────────────────────────────────
+CELERY_BEAT_SCHEDULE = {
+
+    # Verificar stock bajo cada hora
+    'verificar-stock-bajo-cada-hora': {
+        'task':     'ventas.verificar_stock_bajo',
+        'schedule': timedelta(hours=1),
+        'args':     (5,),   # umbral = 5 unidades
+        'options':  {'queue': 'erp_django'},
+    },
+
+    # Reporte de ventas diario a las 8:00 AM (hora México)
+    'reporte-ventas-diario-8am': {
+        'task':     'ventas.reporte_ventas_diario',
+        'schedule': crontab(hour=8, minute=0),
+        'options':  {'queue': 'erp_django'},
+    },
+
+}
+
+# Necesario para que Beat use la zona horaria de Django (no UTC)
+CELERY_BEAT_TIMEZONE = TIME_ZONE   # 'America/Mexico_City'

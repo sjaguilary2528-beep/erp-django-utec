@@ -53,6 +53,7 @@ services:
       - .env
     environment:
       DJANGO_SETTINGS_MODULE: core.settings_prod
+      SECURE_SSL_REDIRECT: "False"
       DATABASE_URL:           postgres://erp_user:erp_pass_local@db:5432/erp_db?sslmode=disable
       REDIS_URL:              redis://redis:6379/0
 
@@ -78,13 +79,16 @@ services:
       DATABASE_URL:           postgres://erp_user:erp_pass_local@db:5432/erp_db?sslmode=disable
       REDIS_URL:              redis://redis:6379/0
 
-  # ── Celery Beat (scheduler) ─────────────────────────────────────────
+
+
+  # ── Celery Beat — Scheduler de tareas programadas — W18 ────────────
   celery_beat:
     build: .
     restart: unless-stopped
     working_dir: /app
     entrypoint: []
-    command: celery -A core beat -l info
+    # Comando de W18: usa la BD para guardar el schedule
+    command: celery -A core beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     depends_on:
       redis:
         condition: service_healthy
@@ -96,7 +100,7 @@ services:
       DJANGO_SETTINGS_MODULE: core.settings_prod
       DATABASE_URL:           postgres://erp_user:erp_pass_local@db:5432/erp_db?sslmode=disable
       REDIS_URL:              redis://redis:6379/0
-
+  
   # ── Flower — Monitor de Celery — W16 ───────────────────────────────
   flower:
     build: .
