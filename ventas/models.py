@@ -135,6 +135,12 @@ class Pedido(models.Model):
     Nota: se implementa en la Espiral 5 (W13–W15).
     Se define aquí para completar el esquema ER aprobado.
     """
+    correo_enviado = models.BooleanField(
+            default=False,
+            verbose_name='Correo de confirmación enviado',
+            help_text='True cuando se envió el correo de confirmación al cliente.'
+        )
+
     def clean(self) -> None:
         """Valida que la fecha de entrega no sea anterior al pedido.
 
@@ -149,6 +155,7 @@ class Pedido(models.Model):
                     'a la fecha del pedido.'
                 )
             })
+
 
 
     ESTADO_CHOICES = [

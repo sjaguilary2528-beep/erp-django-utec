@@ -1,27 +1,19 @@
 # ventas/tasks.py
-"""Tareas asíncronas de la app ventas — W16.
+"""Tareas asíncronas de la app ventas — W17.
 
-Las tareas con @shared_task son descubiertas automáticamente
-por celery.autodiscover_tasks() definido en core/celery.py.
+W17 implementa el envío real de correos con django-anymail + SendGrid.
 
-Estado de implementación:
-    W16: Estructura base — las tareas solo registran en el log.
-    W17: Se agrega SendGrid para envío real de correos.
-    W18: Se agregan tareas programadas con Celery Beat.
-
-Uso:
-    # Desde una vista (asíncrono — no bloquea la respuesta HTTP):
-    enviar_confirmacion_pedido.delay(pedido_id)
-
-    # Desde la línea de comandos (síncrono — para depuración):
-    python manage.py shell
-    >>> from ventas.tasks import enviar_confirmacion_pedido
-    >>> result = enviar_confirmacion_pedido.apply(args=[1])
-    >>> result.get()
+Idempotencia:
+    Pedido.correo_enviado=True previene envíos duplicados si la tarea
+    se llama más de una vez para el mismo pedido.
 """
 import logging
+from decimal import Decimal
 
 from celery import shared_task
+from django.conf import settings
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -30,49 +22,111 @@ logger = logging.getLogger(__name__)
 @shared_task(
     bind=True,
     max_retries=3,
-    default_retry_delay=60,      # esperar 60s antes de reintentar
+    default_retry_delay=60,
     name='ventas.enviar_confirmacion_pedido',
 )
 def enviar_confirmacion_pedido(self, pedido_id: int) -> dict:
     """Envía el correo de confirmación de pedido al cliente.
 
-    W16: Solo registra en el log (placeholder).
-    W17: Enviará correo real con SendGrid.
+    Garantías:
+        - Idempotente: si correo_enviado=True, aborta sin error.
+        - Retry automático hasta 3 veces en caso de fallo de SendGrid.
 
     Args:
         pedido_id: ID del Pedido confirmado.
 
     Returns:
-        dict con estado y pedido_id procesado.
+        dict con estado, pedido_id y correo del destinatario.
     """
-    from ventas.models import Pedido   # import local evita circularidad
+    from configuracion.models import ConfiguracionERP  # import local
+    from ventas.models        import Pedido             # import local
 
     try:
         pedido = Pedido.objects.select_related('cliente').get(pk=pedido_id)
     except Pedido.DoesNotExist:
         logger.error(
-            f'[Tarea enviar_confirmacion] Pedido {pedido_id} no existe.'
+            f'[correo_confirmacion] Pedido {pedido_id} no existe.'
         )
-        return {'estado': 'error', 'pedido_id': pedido_id}
+        return {'estado': 'error', 'razon': 'Pedido no encontrado'}
 
-    # W16: Placeholder — solo registra en el log
-    logger.info(
-        f'[Tarea enviar_confirmacion] Procesando pedido '
-        f'{pedido.numero_pedido} para {pedido.cliente.correo}. '
-        f'Total: ${pedido.total_pagado}. '
-        f'Timestamp: {timezone.now().isoformat()}'
+    # ── Verificación de idempotencia ────────────────────────────────────
+    if pedido.correo_enviado:
+        logger.info(
+            f'[correo_confirmacion] Pedido {pedido.numero_pedido}: '
+            f'correo ya enviado anteriormente — skip.'
+        )
+        return {
+            'estado':    'skip',
+            'pedido_id': pedido_id,
+            'razon':     'correo ya enviado',
+        }
+
+    config = ConfiguracionERP.get_instance()
+
+    # ── Construir contexto del correo ───────────────────────────────────
+    items = pedido.items_snapshot or []
+    url_pedido = (
+        f"https://erp-django-utec.onrender.com"
+        f"/ventas/{pedido.pk}/"
     )
 
-    # W17 implementará aquí:
-    #   from django.core.mail import send_mail
-    #   o envío via SendGrid API
-
-    return {
-        'estado':    'ok',
-        'pedido_id': pedido_id,
-        'numero':    pedido.numero_pedido,
-        'cliente':   pedido.cliente.correo,
+    contexto = {
+        'pedido':     pedido,
+        'config':     config,
+        'items':      items,
+        'url_pedido': url_pedido,
     }
+
+    # ── Renderizar templates ────────────────────────────────────────────
+    # render_to_string sin request (las tareas Celery no tienen request)
+    asunto     = (
+        f'Confirmación de pedido {pedido.numero_pedido} '
+        f'— {config.nombre_empresa}'
+    )
+    texto_plano = render_to_string(
+        'emails/confirmacion_pedido.txt', contexto
+    )
+    html_body   = render_to_string(
+        'emails/confirmacion_pedido.html', contexto
+    )
+
+    # ── Construir el correo ────────────────────────────────────────────
+    correo_destino = pedido.cliente.correo
+    correo_origen  = settings.DEFAULT_FROM_EMAIL
+
+    mensaje = EmailMultiAlternatives(
+        subject      = asunto,
+        body         = texto_plano,      # versión texto plano (fallback)
+        from_email   = correo_origen,
+        to           = [correo_destino],
+    )
+    mensaje.attach_alternative(html_body, 'text/html')
+
+    # ── Enviar y manejar errores ───────────────────────────────────────
+    try:
+        mensaje.send()
+        logger.info(
+            f'[correo_confirmacion] Correo enviado a {correo_destino} '
+            f'para pedido {pedido.numero_pedido}.'
+        )
+
+        # Marcar como enviado para evitar duplicados
+        pedido.correo_enviado = True
+        pedido.save(update_fields=['correo_enviado'])
+
+        return {
+            'estado':    'ok',
+            'pedido_id': pedido_id,
+            'correo':    correo_destino,
+        }
+
+    except Exception as exc:
+        logger.error(
+            f'[correo_confirmacion] Error al enviar correo para pedido '
+            f'{pedido.numero_pedido}: {exc}'
+        )
+        # Reintento automático con Celery (hasta max_retries=3)
+        raise self.retry(exc=exc, countdown=60 * (self.request.retries + 1))
 
 
 @shared_task(
@@ -81,19 +135,8 @@ def enviar_confirmacion_pedido(self, pedido_id: int) -> dict:
     name='ventas.verificar_stock_bajo',
 )
 def verificar_stock_bajo(self, umbral: int = 5) -> dict:
-    """Verifica productos con stock por debajo del umbral.
-
-    W16: Solo registra en el log (placeholder).
-    W17: Enviará alerta por correo al administrador.
-    W18: Se programa para ejecutarse automáticamente cada hora.
-
-    Args:
-        umbral: cantidad mínima de stock antes de alertar (default: 5).
-
-    Returns:
-        dict con lista de productos con stock bajo.
-    """
-    from productos.models import Producto   # import local
+    from productos.models import Producto
+    from django.core.mail import mail_admins
 
     productos_bajos = list(
         Producto.objects
@@ -105,8 +148,20 @@ def verificar_stock_bajo(self, umbral: int = 5) -> dict:
     if productos_bajos:
         logger.warning(
             f'[Tarea verificar_stock] {len(productos_bajos)} producto(s) '
-            f'con stock < {umbral}: '
-            f'{[p["nombre"] for p in productos_bajos]}'
+            f'con stock < {umbral}.'
+        )
+        
+        # Construir el mensaje de alerta
+        mensaje = f"Alerta de Stock Bajo (umbral: {umbral})\n\n"
+        mensaje += "Los siguientes productos tienen stock bajo:\n"
+        for p in productos_bajos:
+            mensaje += f"- {p['nombre']}: {p['stock']} unidades\n"
+        
+        # Enviar correo a los administradores (lee de settings.ADMINS)
+        mail_admins(
+            subject='⚠️ Alerta de Stock Bajo en ERP',
+            message=mensaje,
+            fail_silently=False,
         )
     else:
         logger.info(

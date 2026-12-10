@@ -114,3 +114,6 @@ LOGGING = {
         },
     },
 }
+
+# En producción: usar SendGrid vía anymail
+EMAIL_BACKEND = 'anymail.backends.sendgrid.EmailBackend'
