@@ -66,7 +66,7 @@ def enviar_confirmacion_pedido(self, pedido_id: int) -> dict:
     # ── Construir contexto del correo ───────────────────────────────────
     items = pedido.items_snapshot or []
     url_pedido = (
-        f"https://erp-django-utec.onrender.com"
+        f"http://127.0.0.1:8000"
         f"/ventas/{pedido.pk}/"
     )
 
