@@ -79,7 +79,10 @@ def _manejar_pago_exitoso(payment_intent: dict) -> None:
         # El webhook es el lugar más confiable para disparar el correo:
         # se ejecuta incluso si el usuario cerró el navegador antes de
         # llegar a pago_exitoso().
-        enviar_confirmacion_pedido.delay(pedido.pk)
+        try:
+            enviar_confirmacion_pedido.apply(args=[pedido.pk])
+        except Exception as e:
+            logger.error(f"Error al enviar correo en webhook: {e}")
         # ─────────────────────────────────────────────────────────────
     else:
         logger.info(
