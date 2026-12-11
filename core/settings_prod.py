@@ -117,3 +117,6 @@ LOGGING = {
 
 # En producción: usar SendGrid vía anymail
 EMAIL_BACKEND = 'anymail.backends.sendgrid.EmailBackend'
+# Celery en producción (Render sin Redis)
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_EAGER_PROPAGATES = False

@@ -223,8 +223,10 @@ def pago_exitoso(request, pedido_id: int):
     pedido = get_object_or_404(Pedido, pk=pedido_id)
     _guardar_carrito(request, {})
 
-    # W16: Disparar tarea asíncrona de correo
-    enviar_confirmacion_pedido.delay(pedido.pk)
+    try:
+        enviar_confirmacion_pedido.apply(args=[pedido.pk])
+    except Exception as e:
+        logger.error(f"Error al enviar correo en webhook: {e}")
 
     messages.success(
         request,
