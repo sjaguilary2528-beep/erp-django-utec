@@ -9,6 +9,7 @@ from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from ventas.tasks import enviar_confirmacion_pedido
+from django.utils import timezone
 
 from productos.models import Producto
 from ventas.models    import Pedido
@@ -69,7 +70,8 @@ def _manejar_pago_exitoso(payment_intent: dict) -> None:
 
     if pedido.estado != 'pagado':
         pedido.estado = 'pagado'
-        pedido.save(update_fields=['estado'])
+        pedido.fecha_pago = timezone.now()
+        pedido.save(update_fields=['estado', 'fecha_pago'])
         logger.info(
             f'Pedido {pedido.numero_pedido} actualizado a "pagado".'
         )

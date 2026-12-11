@@ -310,7 +310,7 @@ CELERY_BEAT_SCHEDULE = {
     # Reporte de ventas diario a las 8:00 AM (hora México)
     'reporte-ventas-diario-8am': {
         'task':     'ventas.reporte_ventas_diario',
-        'schedule': crontab(hour=8, minute=0),
+        'schedule': crontab(hour=19, minute=0),
         'options':  {'queue': 'erp_django'},
     },
 

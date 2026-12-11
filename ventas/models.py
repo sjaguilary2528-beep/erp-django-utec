@@ -199,6 +199,10 @@ class Pedido(models.Model):
         verbose_name='Total pagado'
     )
 
+    fecha_pago = models.DateTimeField(
+        null=True, blank=True, verbose_name='Fecha de pago'
+    )
+
     items_snapshot = models.JSONField(
         default=list,
         blank=True,

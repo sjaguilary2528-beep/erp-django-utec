@@ -209,32 +209,33 @@ def reporte_ventas_diario(self) -> dict:
     hoy    = timezone.localdate()
     config = ConfiguracionERP.get_instance()
 
-    # ── 1. KPIs del día ───────────────────────────────────────────────
+    # ── 1. KPIs del día (por fecha de PAGO) ───────────────────────────
     pedidos_hoy = Pedido.objects.filter(
-        fecha_pedido__date=hoy,
-        estado='pagado'
+        estado='pagado',
+        fecha_pago__date=hoy,
     )
     total_pedidos   = pedidos_hoy.count()
     total_facturado = pedidos_hoy.aggregate(
         total=Sum('total_pagado')
     )['total'] or Decimal('0.00')
 
-    # ── 2. Top 5 productos por ingreso del día ─────────────────────────
-    top_productos = list(
-        DetalleVenta.objects
-        .filter(venta__fecha__date=hoy)
-        .values(nombre=F('producto__nombre'))
-        .annotate(
-            unidades=Sum('cantidad'),
-            ingreso=Sum(
-                ExpressionWrapper(
-                    F('cantidad') * F('precio_unitario'),
-                    output_field=DecimalField(max_digits=12, decimal_places=2)
-                )
+    # ── 2. Top 5 productos del día (desde items_snapshot) ─────────────
+    acumulado = {}
+    for pedido in pedidos_hoy:
+        for item in pedido.items_snapshot or []:
+            nombre   = item.get('nombre', 'Sin nombre')
+            cantidad = int(item.get('cantidad', 0))
+            precio   = Decimal(str(item.get('precio', '0')))
+            fila = acumulado.setdefault(
+                nombre,
+                {'nombre': nombre, 'unidades': 0, 'ingreso': Decimal('0.00')},
             )
-        )
-        .order_by('-ingreso')[:5]
-    )
+            fila['unidades'] += cantidad
+            fila['ingreso']  += precio * cantidad
+    top_productos = sorted(
+        acumulado.values(), key=lambda f: f['ingreso'], reverse=True
+    )[:5]
+
 
     logger.info(
         f'[reporte_diario] {hoy}: {total_pedidos} pedidos, '
