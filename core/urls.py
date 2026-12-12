@@ -5,6 +5,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from rest_framework.authtoken.views import obtain_auth_token
 from . import views
+from ventas.reporte_views import reporte_ventas_hoy, enviar_reporte_correo
 
 # Importar y combinar todas las URLs de la API
 from productos.api_urls   import urlpatterns as productos_api
@@ -35,4 +36,6 @@ urlpatterns = [
     path('productos/',   include('productos.urls',   namespace='productos')),
     path('ventas/',      include('ventas.urls',       namespace='ventas')),
     path('reportes/',    include('reportes.urls',     namespace='reportes')),
+    path('reporte-ventas/', reporte_ventas_hoy, name='reporte_ventas_hoy'),
+    path('reporte-ventas/enviar/', enviar_reporte_correo, name='enviar_reporte_correo'),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

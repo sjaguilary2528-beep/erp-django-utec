@@ -64,11 +64,11 @@ def enviar_confirmacion_pedido(self, pedido_id: int) -> dict:
     config = ConfiguracionERP.get_instance()
 
     # ── Construir contexto del correo ───────────────────────────────────
-    items = pedido.items_snapshot or []
-    url_pedido = (
-        f"http://127.0.0.1:8000"
-        f"/ventas/{pedido.pk}/"
-    )
+    items = []
+    for it in pedido.items_snapshot or []:
+        precio   = Decimal(str(it.get('precio', '0')))
+        cantidad = int(it.get('cantidad', 0))
+        items.append({**it, 'subtotal': precio * cantidad})
 
     contexto = {
         'pedido':     pedido,

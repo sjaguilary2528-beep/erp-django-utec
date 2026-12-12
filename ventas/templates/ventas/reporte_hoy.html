@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Reporte de venta{% endblock %}
+
+{% block extra_css %}
+<style>
+  @media print {
+    .erp-navbar, .erp-footer, .no-print { display: none !important; }
+    .erp-main { padding: 0; min-height: 0; }
+    .erp-card { box-shadow: none; border: 0; }
+    body { background: #fff; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h1 style="font-family:'Playfair Display',serif;font-weight:700;margin:0;">
+        📊 Reporte de la última compra
+    </h1>
+    {% if pedido %}
+    <div class="d-flex gap-2 no-print">
+        <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimir</button>
+        <form method="post" action="{% url 'enviar_reporte_correo' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-success">✉️ Enviar por correo</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+{% if pedido %}
+<div class="erp-card mb-3">
+    <p class="mb-1"><b>Pedido:</b> {{ pedido.numero_pedido }}</p>
+    <p class="mb-1"><b>Cliente:</b> {{ pedido.cliente|default:"—" }}</p>
+    <p class="mb-0"><b>Fecha de pago:</b> {{ pedido.fecha_pago|date:"d/m/Y H:i" }}</p>
+</div>
+
+<div class="erp-card">
+    <table class="table align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Producto</th>
+                <th class="text-end">Cant.</th>
+                <th class="text-end">Precio</th>
+                <th class="text-end">Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for r in renglones %}
+            <tr>
+                <td>{{ r.nombre }}</td>
+                <td class="text-end">{{ r.cantidad }}</td>
+                <td class="text-end">${{ r.precio }}</td>
+                <td class="text-end">${{ r.subtotal }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <th colspan="3" class="text-end">Total pagado</th>
+                <th class="text-end">${{ pedido.total_pagado }}</th>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+{% else %}
+<div class="erp-card text-center">Todavía no hay compras pagadas.</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if request.GET.imprimir %}
+<script>window.addEventListener('load', function () { window.print(); });</script>
+{% endif %}
+{% endblock %}
